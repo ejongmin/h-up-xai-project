@@ -26,7 +26,7 @@ header{padding-block:28px 6px}
 .eyebrow{font-size:12px;font-weight:700;letter-spacing:.12em;color:var(--terra)}
 h1{font-size:28px;line-height:1.25;margin:6px 0 8px}
 .lede{color:var(--ink2);margin:0;max-width:800px;font-size:15.5px}
-.can{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:16px}
+.can{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
 .can div{background:var(--surface);border-radius:12px;padding:12px 16px;box-shadow:var(--shadow);font-size:13.5px;color:var(--ink2)}
 .can b{display:block;color:var(--ink);margin-bottom:4px;font-size:14px}
 .can .no b{color:var(--terra)}
@@ -125,6 +125,16 @@ footer{padding-block:10px 40px;font-size:12px;color:var(--muted)}
   h1{font-size:23px}
   .mtop div{grid-template-columns:110px 1fr 54px}
 }
+.intro-note{font-size:13px;color:var(--ink2);margin:12px 0 0}
+.can .research{grid-column:1/-1;border-block:1px solid var(--line);padding:12px 0;font-size:13px;color:var(--ink2)}
+.research summary{cursor:pointer;font-weight:700;color:var(--navy)}
+.research p{max-width:900px}
+.correction{border-left:4px solid var(--amber);padding:2px 16px;background:var(--surface2);border-radius:8px}
+.correction h3{font-size:17px;margin-bottom:6px}
+.ba small{display:block;font-weight:700;margin-bottom:6px}
+:focus-visible{outline:3px solid var(--navy);outline-offset:3px}
+footer a{color:var(--navy)}
+@media(max-width:640px){.can{grid-template-columns:1fr}.seg{flex-wrap:wrap;border-radius:12px}.rank{flex-wrap:wrap}.hero .v{font-size:28px}.dhead{padding-inline:14px}.dbody{padding-inline:14px}.step{grid-template-columns:24px minmax(0,1fr);gap:8px}}
 </style>
 </head>
 <body>
@@ -132,13 +142,14 @@ footer{padding-block:10px 40px;font-size:12px;color:var(--muted)}
 <header>
   <div class="eyebrow">H-UP 12기 · 팀 종민재</div>
   <h1>기업 위험 검토 도구</h1>
-  <p class="lede">위험을 예측하는 데서 끝내지 않고, <b>당시 공개된 정보로 판단했는지</b>, <b>설명이 재무 사실과 맞는지</b>, <b>사람이 근거를 확인할 수 있는지</b>까지 함께 보여줍니다.</p>
+  <p class="lede">어떤 기업을 먼저 살펴봐야 할까요?<br><b>위험 순위에서 출발해, 판단 근거와 확인할 공시까지 따라가 보세요.</b></p>
+  <p class="intro-note">과거 공시로 만든 연구용 도구입니다. 실시간 위험 경보나 매매 추천 서비스가 아닙니다.</p>
   <div class="modebar" id="modebar" hidden></div>
   <div class="can" id="can"></div>
   <div class="links">비교용: <a href="v1/">1차 탐색 연구 화면</a> (최신 정정본 재무 · 이전 모델) · 투자 판단이나 신용평가가 아닙니다.</div>
 </header>
 
-<h2 class="sec wrap" style="padding:0">시연 사례</h2>
+<h2 class="sec wrap" style="padding:0">사례로 살펴보기 <span class="note">카드를 누르면 상세 내용이 열립니다</span></h2>
 <div class="demo" id="demo"></div>
 
 <div class="controls" role="toolbar" aria-label="필터">
@@ -152,7 +163,7 @@ footer{padding-block:10px 40px;font-size:12px;color:var(--muted)}
 <main class="grid" id="grid"></main>
 <footer>
   익명 사례입니다 — 기업명·종목코드·정확한 재무비율·순위·공시 월·사건 시점을 싣지 않고 업종 대분류·공시 연도·표본 내 구간만 보여줍니다. DART 공개 공시만 사용했습니다.
-  재현: <code>HUP_VERSION=v2.2 PYTHONPATH=src .venv/bin/python scripts/site_data_v2.py</code>
+  <a href="https://github.com/ejongmin/h-up-xai-project">연구 기록과 재현 방법 ↗</a>
 </footer>
 </div>
 <dialog id="dlg" aria-labelledby="dTitle"></dialog>
@@ -169,6 +180,12 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const state = { group: "첫 부실 대상", status: "전체", sector: "전체", q: "" };
 const perf = M.성능;
+// 동결된 연구 데이터는 보존하고 화면의 용어만 쉽게 풉니다.
+const statusLabel = s => ({통과:"설명 검사 통과", 교정:"설명 문장 수정", 보류:"설명 보류"}[s] || s);
+const plain = t => ({
+  "자기자본이 얇아 손실을 흡수할 여력이 작습니다":"자기자본 비중이 비교 기준보다 낮아, 손실을 감당할 여력이 상대적으로 작습니다.",
+  "자산이 효율적으로 쓰이고 있습니다":"자산 대비 매출이 비교 기준보다 높습니다."
+}[t] || t);
 const X = id => (L && L[id] && L[id].values) ? L[id] : null;      // 로컬판의 정확한 값 (공개판에는 없다)
 const nFirst = (C.find(c => c.group === "첫 부실 대상")?.n_group || 0).toLocaleString();
 
@@ -178,9 +195,14 @@ if (SCORE_ONLY) {
   $("#fStatus").hidden = true;
 }
 $("#can").innerHTML = `
-  <div><b>할 수 있는 것</b>처음 부실해지는 기업의 위험 <b style="display:inline">순위</b>는 무작위보다 낫습니다 — 평가 구간 PR-AUC ${perf.첫부실_PR_AUC} (무작위의 ${perf.기준선배}배, 95% 구간 ${perf.CI[0].toFixed(3)}~${perf.CI[1].toFixed(3)}). 우선 검토할 기업을 고르는 보조 자료입니다.</div>
-  <div class="no"><b>할 수 없는 것</b>경보로 쓰기는 부족합니다 — ${perf.경보 ? `미리 정한 경보 기준으로 첫 부실 대상 ${nFirst}개 기업-연도 중 ${perf.경보["경보 수"]}건을 경보했고 적중 ${perf.경보.적중}건` : "검증 구간에서 정밀도 30%를 넘는 경보 기준 자체를 정할 수 없었습니다(사전 규칙)"}. 부실 확률은 이 집단에서 보정이 맞지 않아 표시하지 않습니다.</div>
-  <div><b>근거</b>${esc(M.데이터)} · ${esc(M.모델)} · ${esc(M.구간)}. 결과를 보기 전에 정한 절차로 평가했습니다(앞선 v2 는 추출 오류로 무효, v2.1 은 감사의견 라벨을 고친 v2.2 로 대체).</div>`;
+  <div><b>이렇게 사용하세요</b>① 위험 순위 확인 → ② 재무 근거 읽기 → ③ 공시에서 추가 확인.<br>공개판은 익명 사례의 순위·재무 구간을 보여줍니다.</div>
+  <div class="no"><b>순위가 높다고 반드시 부실해지지는 않습니다</b>미리 정한 목표를 만족하는 경보 기준을 확보하지 못했습니다. 순위는 검토 순서를 정하는 참고 자료이며, 부실 확률이 아닙니다.</div>
+  <details class="research"><summary>성능과 연구 방법 자세히 보기</summary>
+    <p>관측 기간 내 첫 부실 예측 PR-AUC ${perf.첫부실_PR_AUC} (무작위 기준선의 ${perf.기준선배}배, 95% 구간 ${perf.CI[0].toFixed(3)}~${perf.CI[1].toFixed(3)}). PR-AUC는 드문 부실 사건을 위험 순위 앞쪽에 모으는 능력을 요약한 지표입니다. ‘${perf.기준선배}배’는 적중률이나 투자 수익률이 아닙니다.</p>
+    <p>경보 기준: 검증 자료에서 경보 10건 중 3건 이상을 맞히는 목표(정밀도 30%)를 충족하는 기준을 찾지 못했습니다. 확률도 실제 발생 비율과 충분히 맞지 않아 표시하지 않습니다.</p>
+    <p>${esc(M.데이터)} · ${esc(M.모델)} · ${esc(M.구간)}.</p>
+    <p>추출 오류와 사건 분류를 수정한 v2.2 재평가 결과입니다. 같은 평가 자료를 다시 사용했으며, 독립 평가는 아직 완료하지 않았습니다.</p>
+  </details>`;
 
 const demoInfo = { "통과": ["일반 설명", "검사를 모두 통과한 카드 — 어떤 재무 요인이 순위를 끌어올렸는가"],
   "교정": ["오류 수정", "예전 방식이면 사실과 다른 문장이 나갔을 카드 — 무엇을 어떻게 고쳤는가"],
@@ -193,7 +215,7 @@ $("#demo").innerHTML = Object.entries(M.demo).filter(([, id]) => id).map(([k, id
 $("#demo").onclick = e => { const b = e.target.closest("button"); if (b) open(b.dataset.id); };
 
 function seg(el, key, opts) {
-  el.innerHTML = opts.map(o => `<button type="button" data-v="${o}" aria-pressed="${state[key] === o}">${o}</button>`).join("");
+  el.innerHTML = opts.map(o => `<button type="button" data-v="${o}" aria-pressed="${state[key] === o}">${key === "status" ? statusLabel(o) : o}</button>`).join("");
   el.setAttribute("role", "group");
   el.onclick = e => { const b = e.target.closest("button"); if (!b) return; state[key] = b.dataset.v;
     el.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); render(); };
@@ -219,11 +241,11 @@ function render() {
   $("#count").textContent = `${xs.length}건 표시 · 집단 위험 상위 10% 중`;
   $("#grid").innerHTML = xs.length ? xs.map(c => `
     <button class="tile ${!SCORE_ONLY && c.status === "보류" ? "hold" : ""}" data-id="${c.id}">
-      <span class="meta"><span>사례 #${c.id} · FY${c.fy} · ${esc(c.sector)}</span>${SCORE_ONLY ? "" : `<span class="chip ${c.status}">${c.status}</span>`}</span>
+      <span class="meta"><span>사례 #${c.id} · FY${c.fy} · ${esc(c.sector)}</span>${SCORE_ONLY ? "" : `<span class="chip ${c.status}">${statusLabel(c.status)}</span>`}</span>
       <span class="rank"><span class="v ${X(c.id) ? "" : "band"}">${rankBig(c)}</span><span class="r">${rankSub(c)}</span></span>
       <span class="meta"><span>공시 ${X(c.id) ? X(c.id).filed : c.filed}</span>${L && L[c.id] ? `<span>${esc(L[c.id].name)}</span>` : ""}</span>
-      ${SCORE_ONLY ? "" : `<span class="first">${c.status === "보류" ? "설명 보류 — " + esc(c.hold[0].split(" — ")[0]) : esc(c.up[0]?.text || "")}</span>`}
-    </button>`).join("") : `<div class="empty">조건에 맞는 기업이 없습니다.</div>`;
+      ${SCORE_ONLY ? "" : `<span class="first">${c.status === "보류" ? "설명 보류 — " + esc(c.hold[0].split(" — ")[0]) : esc(plain(c.up[0]?.text || ""))}</span>`}
+    </button>`).join("") : `<div class="empty">조건에 맞는 사례가 없습니다. 사례 번호를 지우거나 필터를 ‘전체’로 바꿔 보세요.</div>`;
 }
 $("#grid").onclick = e => { const t = e.target.closest(".tile"); if (t) open(t.dataset.id); };
 
@@ -238,7 +260,7 @@ function posBar(pct, riskyHigh, median, exact) {
 function factorRow(c, f, max) {
   const x = X(c.id), val = x ? x.values[f.var] : f.value, pct = x ? x.pct[f.var] : f.pct;
   const w = Math.max(Math.round(Math.abs(f.shap) / max * 120), 4);
-  return `<div class="factor"><div><div class="s">${esc(f.text)}</div><div class="nv">${esc(f.var)}${val ? (x ? " · 공시 " : " · 표본 내 ") + esc(val) : ""}</div>
+  return `<div class="factor"><div><div class="s">${esc(plain(f.text))}</div><div class="nv">${esc(f.var)}${val ? (x ? " · 공시 " : " · 표본 내 ") + esc(val) : ""}</div>
     <div class="contrib"><span class="b ${f.shap < 0 ? "neg" : ""}" style="width:${w}px"></span>위험 점수 기여 ${f.shap > 0 ? "+" : ""}${f.shap.toFixed(3)}</div></div>
     <div>${posBar(pct, f.risky_high, f.median, !!x)}</div></div>`;
 }
@@ -248,16 +270,18 @@ function open(id) {
   const c = C.find(x => x.id === id), dlg = $("#dlg"), loc = L && L[id], x = X(id);
   const max = Math.max(...[...c.up, ...c.down, ...c.top_model].map(f => Math.abs(f.shap)), 1e-6);
   const holdNames = ["단위 의심", "핵심값 결측", "설명 불안정", "문장 방향 충돌"];
-  const checks = holdNames.map(n => { const hit = c.hold.some(h => h.startsWith(n));
-      return `<div class="ck ${hit ? "bad" : "ok"}"><span class="i">${hit ? "✕" : "✓"}</span><span>${n}${hit ? " — 걸림" : ""}</span></div>`; }).join("")
+  const clearNames = ["재무 단위 의심 없음", "핵심 재무값 누락 없음", "설명 안정성 검사 통과", "문장 방향 충돌 없음"];
+  const checks = holdNames.map((n, i) => { const hit = c.hold.some(h => h.startsWith(n));
+      return `<div class="ck ${hit ? "bad" : "ok"}"><span class="i">${hit ? "✕" : "✓"}</span><span>${hit ? n + " — 확인 필요" : clearNames[i]}</span></div>`; }).join("")
     + `<div class="ck ${c.fixed.length ? "fix" : "ok"}"><span class="i">${c.fixed.length ? "!" : "✓"}</span><span>사실 단정 ${c.fixed.length ? `— 문장 ${c.fixed.length}개 교정` : "— 이상 없음"}</span></div>`;
   const src = loc && loc.url ? `<div class="src"><a href="${esc(loc.url)}" target="_blank" rel="noopener">DART 원문 열기 — ${esc(loc.name)} FY${c.fy} 사업보고서 (최초 공시) ↗</a></div>`
                   : `<div class="src note">공개판은 익명이라 원문 링크·정확한 수치를 싣지 않습니다(표본 내 구간만). 발표·점검용 로컬판에서는 여기서 DART 최초 공시 원문이 열립니다.</div>`;
   let n = 0, body = "";
+  if (!SCORE_ONLY && c.fixed.length) body += `<section class="correction"><h3>이 사례에서 고친 설명</h3>${c.fixed.map(f => `<div class="ba"><div class="o"><small>이전 규칙이었다면</small>${esc(f.old)}</div><div class="arr">→</div><div class="nw"><small>현재 설명</small>${esc(f.new)}</div></div>`).join("")}<p class="note">비교 기준보다 나쁘다는 이유만으로 실제 자본잠식·손실이 발생했다고 단정하지 않도록 수정했습니다. 아래에서 근거를 확인하세요.</p></section>`;
   body += step(++n, "언제 알 수 있었던 정보로 판단했나", `<div class="when">
       <div>공시 기준<b>${x ? x.filed : c.filed}</b>FY${c.fy} 사업보고서 최초 공시 · ${c.basis} 재무제표</div>
-      <div>예측 기간<b>${x ? `${x.filed} ~ ${x.window_end}` : "공시 후 400일"}</b>감사의견 비적정·회생절차 신청</div></div>
-      <p class="note">재무값은 그날 공개된 최초 공시 원본(XBRL)에서 읽었습니다. 나중의 정정 공시 값은 쓰지 않습니다.</p>`);
+      <div>예측 기간<b>${x ? `${x.filed} ~ ${x.window_end}` : "공시 후 400일"}</b>감사의견 비적정·회생절차 개시 신청</div></div>
+      <p class="note">재무값은 그날 공개된 최초 공시 원본(XBRL)에서 읽었습니다. 나중의 정정 공시 값은 쓰지 않습니다. 이 연구의 ‘부실’은 감사의견 한정·부적정·의견거절 또는 회생절차 개시 신청을 뜻합니다.</p>`);
   body += step(++n, "위험 순위", `<div class="hero"><span class="v">${rankBig(c)}</span>
       <span class="sub">${esc(c.group)} · ${rankSub(c)}</span>${!SCORE_ONLY && c.alert ? `<span class="alert">사전 경보 기준 초과</span>` : ""}</div>
       <p class="note">부실 확률은 표시하지 않습니다 — 이 집단에서 확률 보정이 맞지 않았습니다. 순위는 같은 집단 안에서 위험 점수가 높은 순서이며, 순위가 높다고 반드시 부실해지는 것은 아닙니다.</p>`);
@@ -266,12 +290,12 @@ function open(id) {
     body += step(++n, "어떤 재무 요인이 위험 판단에 영향을 줬나", c.status === "보류"
       ? `<div class="holdbox"><b>설명 보류 — 이 기업의 요인 설명을 내지 않습니다</b><ul>${c.hold.map(h => `<li>${esc(h)}</li>`).join("")}</ul></div>`
       : `${c.wiped ? `<p class="note">※ 자본총계가 음(-)입니다(완전 자본잠식). 부채비율·자기자본비율은 해석할 수 없어 제외했습니다.</p>` : ""}
-         <div><b style="font-size:13px;color:var(--ink2)">위험을 높인 요인</b>${c.up.map(f => factorRow(c, f, max)).join("") || `<p class="note">해당 없음</p>`}</div>
-         <div style="margin-top:8px"><b style="font-size:13px;color:var(--ink2)">위험을 낮춘 요인</b>${c.down.map(f => factorRow(c, f, max)).join("") || `<p class="note">해당 없음 (안정 변수 중 위험을 낮춘 항목이 없습니다)</p>`}
+         <p class="note">기여도(SHAP)는 각 재무값이 모델의 위험 판단을 얼마나 높이거나 낮췄는지 나타냅니다. 확률이나 퍼센트가 아닙니다. 중앙값은 학습 자료를 크기순으로 놓았을 때 가운데 값입니다.</p><div><b style="font-size:13px;color:var(--ink2)">모델이 위험을 높게 본 요인</b>${c.up.map(f => factorRow(c, f, max)).join("") || `<p class="note">해당 없음</p>`}</div>
+         <div style="margin-top:8px"><b style="font-size:13px;color:var(--ink2)">모델이 위험을 낮게 본 요인</b>${c.down.map(f => factorRow(c, f, max)).join("") || `<p class="note">해당 없음 (안정 변수 중 위험을 낮춘 항목이 없습니다)</p>`}
            ${c.down.length ? `<p class="note">문장은 실제 값의 방향을, 묶음은 모델의 판단을 따릅니다 — 값이 나빠 보여도 모델은 위험을 낮춘 쪽으로 봤을 수 있습니다. 그 어긋남이 확인할 지점입니다.</p>` : ""}</div>
          <p class="note">설명 요인은 모델이 그 값을 근거로 판단했다는 뜻이지, 부실의 원인이라는 뜻이 아닙니다.</p>
-         ${c.cf.length ? `<div class="cf" style="margin-top:10px"><b style="font-size:13px;color:var(--ink2)">무엇이 달라지면 (모델 기준 — 인과 효과가 아닙니다)</b>
-            ${c.cf.map((r, i) => `<div class="row">${esc(r.phrase)} ${cfRow(r, i)}</div>`).join("")}</div>` : ""}`);
+         ${c.cf.length ? `<div class="cf" style="margin-top:10px"><b style="font-size:13px;color:var(--ink2)">재무값 하나만 바꿔 보면 (가상 계산)</b>
+            <p class="note">다른 값은 그대로 둔 계산입니다. 실제 재무 개선이나 부실 예방 효과를 뜻하지 않습니다.</p>${c.cf.map((r, i) => `<div class="row">${esc(r.phrase)} ${cfRow(r, i)}</div>`).join("")}</div>` : ""}`);
     body += step(++n, "공시 재무비율 — 근거를 직접 확인", `<div class="tw"><table class="rt"><thead><tr><th>재무비율</th><th style="text-align:right">이 기업${x ? "" : " (표본 내 구간)"}</th><th style="text-align:right">학습 표본 중앙값</th><th style="min-width:150px">표본 내 위치</th></tr></thead><tbody>
       ${c.ratios.map(r => { const v = x ? x.values[r.var] : r.value, p = x ? x.pct[r.var] : r.pct;
         return `<tr><td>${esc(r.var)}</td><td class="num">${esc(v) || "—"}</td><td class="num">${esc(r.median)}</td><td>${posBar(p, r.risky_high, r.median, !!x)}</td></tr>`; }).join("")}
@@ -281,7 +305,7 @@ function open(id) {
       ${c.fixed.length ? `<p class="note">왼쪽은 예전 방식(표본 중앙값 기준 판정)이 냈을 문장, 오른쪽은 실측값이 절대 기준을 넘지 않아 바꾼 지금의 문장입니다.</p>` : ""}
       <p class="note">사실 단정 검사는 7개 변수(순이익률·영업이익률·영업현금흐름 2종·자본잠식률·이자보상배율·유동비율)의 절대 기준만 봅니다. 부채비율·자기자본비율 등의 문장은 표본 중앙값과 비교한 상대 판단입니다.</p>
       ${c.notes.length ? `<div style="margin-top:10px"><b style="font-size:13px">데이터 주의</b><ul class="notes">${c.notes.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}
-      <div style="margin-top:10px"><b style="font-size:13px">사업보고서에서 더 확인할 곳</b> <span class="note">(모델이 보지 않은 정보)</span><ul class="todo">${c.checks.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>`);
+      <div style="margin-top:10px"><b style="font-size:13px">사업보고서에서 더 확인할 곳</b> <span class="note">(모델이 보지 않은 정보)</span><ul class="todo">${[...new Set(c.checks)].map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>`);
   } else {
     body += step(++n, "원문", src);
   }
@@ -295,10 +319,11 @@ function open(id) {
     body += `<section><b style="font-size:13px;color:var(--ink2)">모델이 실제로 많이 본 변수</b> <span class="note">(카드에 오르지 않는 변수 포함)</span><div class="mtop" style="margin-top:6px">${c.top_model.map(m => `
       <div><span>${esc(m.var)}</span><span class="contrib"><span class="b ${m.shap < 0 ? "neg" : ""}" style="width:${Math.max(Math.round(Math.abs(m.shap) / max * 120), 4)}px"></span></span><span>${m.shap > 0 ? "+" : ""}${m.shap.toFixed(2)}</span></div>`).join("")}</div></section>`;
   }
-  dlg.innerHTML = `<div class="dhead"><div class="t"><div class="meta"><span>FY${c.fy} · ${esc(c.sector)} · ${esc(c.group)}</span>${SCORE_ONLY ? "" : `<span class="chip ${c.status}">${c.status}</span>`}</div>
+  dlg.innerHTML = `<div class="dhead"><div class="t"><div class="meta"><span>FY${c.fy} · ${esc(c.sector)} · ${esc(c.group)}</span>${SCORE_ONLY ? "" : `<span class="chip ${c.status}">${statusLabel(c.status)}</span>`}</div>
     <h2 id="dTitle">사례 #${c.id}${loc && loc.name ? " · " + esc(loc.name) : ""}</h2></div><button class="x" aria-label="닫기">×</button></div><div class="dbody">${body}</div>`;
   dlg.querySelector(".x").onclick = () => dlg.close();
-  dlg.showModal();
+  if (!dlg.open) dlg.showModal();
+  dlg.scrollTop = 0;
   history.replaceState(null, "", location.search + "#" + id);
 }
 $("#dlg").addEventListener("click", e => { if (e.target.id === "dlg") e.target.close(); });
