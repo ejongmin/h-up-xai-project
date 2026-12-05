@@ -260,8 +260,11 @@ function posBar(pct, riskyHigh, median, exact) {
 function factorRow(c, f, max) {
   const x = X(c.id), val = x ? x.values[f.var] : f.value, pct = x ? x.pct[f.var] : f.pct;
   const w = Math.max(Math.round(Math.abs(f.shap) / max * 120), 4);
+  // 값은 위험한 쪽인데 모델은 위험을 낮춘 경우 — 모의 점검에서 가장 많이 나온 질문 (docs/16 §8)
+  const badButLower = f.shap < 0 && pct != null && (f.risky_high ? pct > 50 : pct < 50);
+  const why = badButLower ? `<div class="note" style="margin:4px 0 0">⚠ 값은 나쁜 편인데 모델은 위험을 낮춘 쪽으로 계산했습니다. 이 변수는 비슷한 정보를 담은 다른 변수(위의 위험 요인 등)와 함께 쓰여, 모델 안에서 반대 방향으로 조정되는 경우가 있습니다. <b>이 값이 좋다는 뜻은 아닙니다</b> — 원문에서 함께 확인하세요.</div>` : "";
   return `<div class="factor"><div><div class="s">${esc(plain(f.text))}</div><div class="nv">${esc(f.var)}${val ? (x ? " · 공시 " : " · 표본 내 ") + esc(val) : ""}</div>
-    <div class="contrib"><span class="b ${f.shap < 0 ? "neg" : ""}" style="width:${w}px"></span>위험 점수 기여 ${f.shap > 0 ? "+" : ""}${f.shap.toFixed(3)}</div></div>
+    <div class="contrib"><span class="b ${f.shap < 0 ? "neg" : ""}" style="width:${w}px"></span>위험 점수 기여 ${f.shap > 0 ? "+" : ""}${f.shap.toFixed(3)}</div>${why}</div>
     <div>${posBar(pct, f.risky_high, f.median, !!x)}</div></div>`;
 }
 const step = (n, title, body) => `<section class="step"><div class="n">${n}</div><div><h3>${title}</h3>${body}</div></section>`;
@@ -290,9 +293,9 @@ function open(id) {
     body += step(++n, "어떤 재무 요인이 위험 판단에 영향을 줬나", c.status === "보류"
       ? `<div class="holdbox"><b>설명 보류 — 이 기업의 요인 설명을 내지 않습니다</b><ul>${c.hold.map(h => `<li>${esc(h)}</li>`).join("")}</ul></div>`
       : `${c.wiped ? `<p class="note">※ 자본총계가 음(-)입니다(완전 자본잠식). 부채비율·자기자본비율은 해석할 수 없어 제외했습니다.</p>` : ""}
-         <p class="note">기여도(SHAP)는 각 재무값이 모델의 위험 판단을 얼마나 높이거나 낮췄는지 나타냅니다. 확률이나 퍼센트가 아닙니다. 중앙값은 학습 자료를 크기순으로 놓았을 때 가운데 값입니다.</p><div><b style="font-size:13px;color:var(--ink2)">모델이 위험을 높게 본 요인</b>${c.up.map(f => factorRow(c, f, max)).join("") || `<p class="note">해당 없음</p>`}</div>
+         <p class="note">‘위험 점수 기여’는 각 재무값이 모델의 위험 판단을 얼마나 높이거나 낮췄는지입니다(SHAP). <b>막대가 길수록 판단에 더 크게 반영됐다는 뜻</b>이고, 숫자는 단위가 없는 상대값이라 요인끼리 크기를 비교할 때만 씁니다 — 확률이나 퍼센트가 아닙니다. 중앙값은 학습 자료를 크기순으로 놓았을 때 가운데 값입니다.</p><div><b style="font-size:13px;color:var(--ink2)">모델이 위험을 높게 본 요인</b>${c.up.map(f => factorRow(c, f, max)).join("") || `<p class="note">해당 없음</p>`}</div>
          <div style="margin-top:8px"><b style="font-size:13px;color:var(--ink2)">모델이 위험을 낮게 본 요인</b>${c.down.map(f => factorRow(c, f, max)).join("") || `<p class="note">해당 없음 (안정 변수 중 위험을 낮춘 항목이 없습니다)</p>`}
-           ${c.down.length ? `<p class="note">문장은 실제 값의 방향을, 묶음은 모델의 판단을 따릅니다 — 값이 나빠 보여도 모델은 위험을 낮춘 쪽으로 봤을 수 있습니다. 그 어긋남이 확인할 지점입니다.</p>` : ""}</div>
+           ${c.down.length ? `<p class="note">문장은 실제 값이 좋은지 나쁜지를, ‘높게 본/낮게 본’ 묶음은 모델의 계산 결과를 따릅니다. 둘이 어긋나는 요인(⚠ 표시)은 확인할 지점입니다.</p>` : ""}</div>
          <p class="note">설명 요인은 모델이 그 값을 근거로 판단했다는 뜻이지, 부실의 원인이라는 뜻이 아닙니다.</p>
          ${c.cf.length ? `<div class="cf" style="margin-top:10px"><b style="font-size:13px;color:var(--ink2)">재무값 하나만 바꿔 보면 (가상 계산)</b>
             <p class="note">다른 값은 그대로 둔 계산입니다. 실제 재무 개선이나 부실 예방 효과를 뜻하지 않습니다.</p>${c.cf.map((r, i) => `<div class="row">${esc(r.phrase)} ${cfRow(r, i)}</div>`).join("")}</div>` : ""}`);

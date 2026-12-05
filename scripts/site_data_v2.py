@@ -120,7 +120,7 @@ def build(mask, group):
         if row.get("재무제표기준") == "OFS":
             notes.append("연결재무제표가 없어 별도재무제표 기준입니다")
         if (row["corp_code"], int(row["bsns_year"])) in later_fix:
-            notes.append("이 사업보고서에는 나중에 정정 공시가 있었습니다 — 여기 값은 최초 공시 기준입니다")
+            notes.append("이 사업보고서에는 나중에 정정 공시가 있었습니다. 이 화면의 숫자는 그날 처음 공개된 값(모델이 본 값)이고, 무엇이 바뀌었는지는 DART 의 정정 공시에서 확인하세요")
         if row.get("제출기한연장") == 1:
             notes.append("이 사업보고서는 제출기한 연장 신고 후 제출됐습니다")
         if row.get("감사의견판정") not in (None, "적정") and pd.notna(row.get("감사의견판정")):
